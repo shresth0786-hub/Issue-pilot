@@ -5,7 +5,7 @@ import argparse
 import pathlib
 import sys
 
-from . import evaluator, planner
+from . import diff as diffmod, evaluator, planner
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--no-llm", action="store_true", help="offline heuristic mode")
     ap.add_argument("--report", default=None, help="write JSON eval report to this path (e.g. E:\\tmp_issuepilot\\report.json)")
+    ap.add_argument("--patch", default=None, help="write git diff to this path (runs git diff only if set)")
     args = ap.parse_args(argv)
 
     issue = args.issue
@@ -32,6 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.report:
         rep = evaluator.evaluate(args.repo, args.tests, args.timeout, args.report)
         print(f"EVAL ok={rep['ok']} summary={rep['summary']} report={rep.get('report_path', args.report)}")
+    if args.patch:
+        d = diffmod.git_diff(args.repo, args.patch)
+        print(f"PATCH ok={d['ok']} path={d.get('path', args.patch)} len={len(d.get('diff',''))}")
     for i, step in enumerate(result["transcript"], 1):
         call, res = step["call"], step["result"]
         status = res.get("ok", "?")
