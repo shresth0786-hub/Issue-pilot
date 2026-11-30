@@ -8,6 +8,26 @@ from __future__ import annotations
 import json
 import os
 import urllib.request
+from pathlib import Path
+
+
+def _load_dotenv() -> None:
+    """Minimal stdlib .env loader (no extra dependency)."""
+    for env_path in (Path.cwd() / ".env", Path(__file__).resolve().parents[1] / ".env"):
+        try:
+            text = env_path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, val = line.partition("=")
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+        break
 
 SYSTEM = (
     "You are IssuePilot, a coding agent. Reply with ONE JSON tool call per turn. "
@@ -31,10 +51,12 @@ def chat(messages: list[dict], model: str, base_url: str, api_key: str, timeout:
 
 
 def enabled() -> bool:
+    _load_dotenv()
     return bool(os.environ.get("OPENAI_API_KEY"))
 
 
 def defaults() -> dict:
+    _load_dotenv()
     return {
         "model": os.environ.get("ISSUEPILOT_MODEL", "gpt-4o-mini"),
         "base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
