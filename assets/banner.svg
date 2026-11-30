@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" role="img" aria-label="IssuePilot banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="0.55" stop-color="#1e3a8a"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="24" fill="url(#bg)"/>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.12">
+    <circle cx="1050" cy="40" r="120"/>
+    <circle cx="1050" cy="40" r="80"/>
+    <circle cx="120" cy="280" r="100"/>
+  </g>
+  <g font-family="Segoe UI, Inter, Arial, sans-serif">
+    <text x="64" y="120" fill="#ffffff" font-size="64" font-weight="800" letter-spacing="-1">IssuePilot</text>
+    <text x="64" y="162" fill="#bae6fd" font-size="20">Repository-aware AI coding agent for small Python fixes</text>
+    <g>
+      <rect x="64" y="190" width="150" height="36" rx="18" fill="#ffffff"/>
+      <text x="139" y="214" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="700">inspect → fix</text>
+      <rect x="224" y="190" width="150" height="36" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.6"/>
+      <text x="299" y="214" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">edit → verify</text>
+    </g>
+    <g font-family="Consolas, monospace" font-size="14">
+      <rect x="760" y="60" width="376" height="200" rx="12" fill="#020617" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.2"/>
+      <text x="782" y="96" fill="#22c55e">$ issuepilot --issue bug.md</text>
+      <text x="782" y="122" fill="#94a3b8">list_files → calc.py, test_calc.py</text>
+      <text x="782" y="148" fill="#94a3b8">read_file → found off-by-one</text>
+      <text x="782" y="174" fill="#38bdf8">edit_file → - return sum(xs)+1</text>
+      <text x="782" y="200" fill="#38bdf8">            + return sum(xs)</text>
+      <text x="782" y="226" fill="#22c55e">run_tests → 2 passed ✓</text>
+    </g>
+  </g>
+</svg>
