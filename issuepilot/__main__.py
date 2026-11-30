@@ -5,7 +5,7 @@ import argparse
 import pathlib
 import sys
 
-from . import planner
+from . import evaluator, planner
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-steps", type=int, default=12)
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--no-llm", action="store_true", help="offline heuristic mode")
+    ap.add_argument("--report", default=None, help="write JSON eval report to this path (e.g. E:\\tmp_issuepilot\\report.json)")
     args = ap.parse_args(argv)
 
     issue = args.issue
@@ -28,6 +29,9 @@ def main(argv: list[str] | None = None) -> int:
         use_llm=not args.no_llm, test_command=args.tests, timeout=args.timeout,
     )
     print(f"OK: {result['ok']}\nSUMMARY: {result['summary']}")
+    if args.report:
+        rep = evaluator.evaluate(args.repo, args.tests, args.timeout, args.report)
+        print(f"EVAL ok={rep['ok']} summary={rep['summary']} report={rep.get('report_path', args.report)}")
     for i, step in enumerate(result["transcript"], 1):
         call, res = step["call"], step["result"]
         status = res.get("ok", "?")
