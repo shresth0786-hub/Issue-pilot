@@ -1,0 +1,5 @@
+fail_to_pass:
+  - test_calc.py::test_total
+  - test_calc.py::test_empty
+pass_to_pass: []
+test_command: pytest -v

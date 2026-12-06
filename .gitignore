@@ -6,3 +6,10 @@ __pycache__/
 dist/
 build/
 .env
+*.diff
+*.patch
+report.json
+transcript.json
+.coverage
+coverage.xml
+htmlcov/

@@ -5,8 +5,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat-square" alt="MIT License" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" /></a>
-  <img src="https://img.shields.io/badge/Version-0.1.0-0f172a?style=flat-square" alt="Version 0.1.0" />
-  <img src="https://img.shields.io/badge/Tests-6_passed-brightgreen?style=flat-square" alt="Tests passing" />
+  <img src="https://img.shields.io/badge/Version-0.2.0-0f172a?style=flat-square" alt="Version 0.2.0" />
+  <img src="https://img.shields.io/badge/Tests-37_passed-brightgreen?style=flat-square" alt="Tests passing" />
   <img src="https://img.shields.io/badge/PRs-welcome-cyan?style=flat-square" alt="PRs welcome" />
 </p>
 
@@ -141,9 +141,37 @@ pytest -q
 | `--max-steps` | `12` | Planner loop budget |
 | `--timeout` | `120` | Seconds per test run |
 | `--no-llm` | off | Heuristic mode, no network |
+| `--model` / `--base-url` | env | LLM overrides (else `ISSUEPILOT_MODEL`/`OPENAI_BASE_URL`) |
+| `--llm-timeout` / `--llm-retries` | `60` / `2` | Per-call timeout and retry count (env: `ISSUEPILOT_LLM_TIMEOUT`/`_RETRIES`) |
+| `--json` | — | Write full transcript JSON to this path |
+| `--report` | — | Write eval JSON report to this path (`--runs N` for pass-rate) |
+| `--before-after` | off | Eval via `git stash` before/after comparison |
+| `--spec` | — | Check `fail_to_pass`/`pass_to_pass` ids from YAML/JSON spec |
+| `--patch` | — | Write `git diff` (or transcript-diff fallback) to this path |
+| `--docker` | off | Run tests in `python:3.13-slim` sandbox (`--network none`, else local fallback) |
+| `--dry-run` | off | Compute diffs without writing files |
+| `--max-bytes` | `100000` | `read_file` size cap override |
+| `--verbose` / `--quiet` / `--no-color` | off | Full test output / minimal output / plain diffs |
 | `OPENAI_API_KEY` | — | Enables LLM mode |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Custom gateway / local model |
 | `ISSUEPILOT_MODEL` | `gpt-4o-mini` | Model name |
+
+## Docker sandbox
+
+```bash
+docker build -f docker/sandbox.Dockerfile -t issuepilot-sandbox .
+python -m issuepilot --repo ./examples/demo_bug --issue ./examples/example_issue.md --no-llm --docker --tests "pytest -q"
+```
+
+Container: `python:3.13-slim`, `--network none`, `<repo>:/work`. Without the docker binary the runner falls back to local with a `local-fallback` note.
+
+## Eval specs
+
+```bash
+python -m issuepilot --repo ./examples/demo_bug --issue ./examples/example_issue.md --no-llm --spec ./examples/eval_specs/demo_bug.yaml
+```
+
+Spec files (`examples/eval_specs/*.yaml`): `fail_to_pass:` / `pass_to_pass:` test ids + `test_command: pytest -v`. Exit code is `1` when any required id is missing/failing. `evaluator.pass_at_k(n, c, k)` gives the unbiased `pass@k` estimate.
 
 ## Project structure
 
@@ -152,15 +180,22 @@ Issue-pilot/
 ├── assets/banner.svg          # original banner (no upstream assets)
 ├── issuepilot/
 │   ├── __init__.py            # version
-│   ├── __main__.py            # CLI
+│   ├── __main__.py            # CLI (flags: model/docker/dry-run/spec/verbose/quiet/...)
+│   ├── config.py              # central Settings + dotenv (single source of truth)
 │   ├── planner.py             # plan/execute loop
 │   ├── tools.py               # list/read/edit + safety
 │   ├── testrunner.py          # sandboxed pytest
-│   └── llm.py                 # OpenAI-compatible client
-├── tests/                     # 6 unit + integration tests
+│   ├── evaluator.py           # before/after test comparison + JSON report
+│   ├── diff.py                # git diff exporter + transcript patch fallback
+│   └── llm.py                 # OpenAI-compatible client (delegates config to config.py)
+├── tests/                     # unit + integration tests (run: pytest -q)
 ├── examples/
-│   ├── example_issue.md
-│   └── demo_bug/              # buggy calc.py + passing tests after fix
+│   ├── example_issue.md / example_issue_flask.md
+│   ├── demo_bug/              # buggy calc.py + passing tests after fix
+│   ├── flask_bug/             # minimal Flask route bug + tests
+│   └── eval_specs/            # fail_to_pass / pass_to_pass YAML specs
+├── docker/sandbox.Dockerfile  # pytest sandbox image
+├── CHANGELOG.md / CONTRIBUTING.md
 ├── ATTRIBUTION.md
 ├── LICENSE
 └── pyproject.toml
@@ -169,8 +204,9 @@ Issue-pilot/
 ## Quality gates
 
 ```bash
-pytest -q              # 6 passed (testpaths=tests, demo_bug excluded)
+pytest -q              # 37 passed (testpaths=tests; examples excluded via testpaths)
 python -m issuepilot --repo ./examples/demo_bug --issue ./examples/example_issue.md --no-llm
+python -m issuepilot --repo ./examples/demo_bug --issue ./examples/example_issue.md --no-llm --spec ./examples/eval_specs/demo_bug.yaml
 ```
 
 * No network in tests.
@@ -179,11 +215,11 @@ python -m issuepilot --repo ./examples/demo_bug --issue ./examples/example_issue
 
 ## Roadmap
 
-- [ ] Flask-focused recipes (`examples/flask_bug/`)
-- [ ] `--json` transcript export for evaluators
-- [ ] Docker sandbox option
-- [ ] Multi-file patch + `git diff` output
-- [ ] Pluggable evaluators (pass@k, regression check)
+- [x] Flask-focused recipes (`examples/flask_bug/`)
+- [x] `--json` transcript export for evaluators
+- [x] Docker sandbox option (`--docker` + `docker/sandbox.Dockerfile`, local fallback)
+- [x] Multi-file patch + `git diff` output (`--patch` with transcript fallback, `--dry-run`)
+- [x] Pluggable evaluators (`--spec` fail/pass-to-pass, `pass_at_k`, `--before-after`, `--runs` pass-rate)
 
 Contributions welcome — keep patches minimal and add a test. See [ATTRIBUTION.md](ATTRIBUTION.md) before copying external code.
 

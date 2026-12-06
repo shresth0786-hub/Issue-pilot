@@ -6,11 +6,14 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.10", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
-      - run: pytest -q
+      - run: ruff check issuepilot tests
+      - run: coverage run -m pytest -q
+      - run: coverage report --fail-under=60
+      - run: python -m issuepilot --repo ./examples/demo_bug --issue ./examples/example_issue.md --no-llm --tests "pytest -q"

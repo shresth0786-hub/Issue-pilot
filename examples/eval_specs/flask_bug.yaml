@@ -1,0 +1,5 @@
+fail_to_pass:
+  - test_app.py::test_hello
+  - test_app.py::test_hello_no_double_bang
+pass_to_pass: []
+test_command: pytest -v

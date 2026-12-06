@@ -3,62 +3,79 @@
 Offline by default. Set OPENAI_API_KEY (and optionally OPENAI_BASE_URL)
 to enable real calls. Uses only stdlib (urllib).
 """
+
 from __future__ import annotations
 
 import json
-import os
-import urllib.request
-from pathlib import Path
 
 
 def _load_dotenv() -> None:
-    """Minimal stdlib .env loader (no extra dependency)."""
-    for env_path in (Path.cwd() / ".env", Path(__file__).resolve().parents[1] / ".env"):
-        try:
-            text = env_path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        for line in text.splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, _, val = line.partition("=")
-            key = key.strip()
-            val = val.strip().strip('"').strip("'")
-            if key and key not in os.environ:
-                os.environ[key] = val
-        break
+    """Back-compat shim: single source of truth lives in config.py."""
+    from . import config as _config
+
+    _config._load_dotenv_once()
+
 
 SYSTEM = (
     "You are IssuePilot, a coding agent. Reply with ONE JSON tool call per turn. "
-    'Schemas: {"tool":"list_files"} | {"tool":"read_file","path":"..."} | '
+    'Schemas: {"tool":"list_files"} | {"tool":"list_files","pattern":"**/*.py"} | '
+    '{"tool":"read_file","path":"..."} | '
     '{"tool":"edit_file","path":"...","old":"...","new":"..."} | '
-    '{"tool":"run_tests","command":"pytest -q"} | {"tool":"finish","summary":"..."} '
+    '{"tool":"run_tests","command":"pytest -q"} | '
+    '{"tool":"run_tests","command":"pytest -q","docker":true} | '
+    '{"tool":"finish","summary":"..."} '
     "Make minimal edits. Verify with run_tests before finish."
 )
 
 
-def chat(messages: list[dict], model: str, base_url: str, api_key: str, timeout: int = 60) -> str:
+def chat(
+    messages: list[dict],
+    model: str,
+    base_url: str,
+    api_key: str,
+    timeout: int = 60,
+    retries: int = 2,
+) -> str:
+    """POST to OpenAI-compatible chat/completions with retry + backoff (stdlib only)."""
+    import time
+    import urllib.error
+
     url = base_url.rstrip("/") + "/chat/completions"
     payload = json.dumps({"model": model, "messages": messages, "temperature": 0.1}).encode()
-    req = urllib.request.Request(
-        url, data=payload,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read().decode())
-    return data["choices"][0]["message"]["content"]
+    last_err: Exception | None = None
+    for attempt in range(max(1, retries + 1)):
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode())
+            content = data["choices"][0]["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("empty LLM response content")
+            return content
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(min(2**attempt, 8))
+                continue
+            raise
+        except Exception as e:  # HTTPError subclasses URLError; anything else aborts fast
+            last_err = e
+            raise
+    raise RuntimeError(f"llm chat failed after retries: {last_err}")
 
 
 def enabled() -> bool:
-    _load_dotenv()
-    return bool(os.environ.get("OPENAI_API_KEY"))
+    from . import config as _config
+
+    return bool(_config.load().api_key)
 
 
 def defaults() -> dict:
-    _load_dotenv()
-    return {
-        "model": os.environ.get("ISSUEPILOT_MODEL", "gpt-4o-mini"),
-        "base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
-        "api_key": os.environ.get("OPENAI_API_KEY", ""),
-    }
+    from . import config as _config
+
+    s = _config.load()
+    return {"model": s.model, "base_url": s.base_url, "api_key": s.api_key}
