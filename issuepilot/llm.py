@@ -7,6 +7,9 @@ to enable real calls. Uses only stdlib (urllib).
 from __future__ import annotations
 
 import json
+import time
+import urllib.error
+import urllib.request
 
 
 def _load_dotenv() -> None:
@@ -37,9 +40,6 @@ def chat(
     retries: int = 2,
 ) -> str:
     """POST to OpenAI-compatible chat/completions with retry + backoff (stdlib only)."""
-    import time
-    import urllib.error
-
     url = base_url.rstrip("/") + "/chat/completions"
     payload = json.dumps({"model": model, "messages": messages, "temperature": 0.1}).encode()
     last_err: Exception | None = None

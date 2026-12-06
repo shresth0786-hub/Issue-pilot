@@ -1,4 +1,25 @@
-from issuepilot import evaluator, planner, testrunner, tools
+from issuepilot import evaluator, llm, planner, testrunner, tools
+
+
+def test_llm_chat_posts_without_urllib_error(monkeypatch):
+    import json
+    import urllib.request
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps(
+                {"choices": [{"message": {"content": '{"tool": "finish", "summary": "ok"}'}}]}
+            ).encode()
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: FakeResp())
+    out = llm.chat([{"role": "user", "content": "hi"}], "m", "http://x", "k", timeout=5, retries=0)
+    assert '"finish"' in out
 
 
 def test_validate_call_ok():
