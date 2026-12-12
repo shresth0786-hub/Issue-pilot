@@ -161,6 +161,17 @@ def main(argv: list[str] | None = None) -> int:
             )
     if args.quiet:
         return 0 if result["ok"] else 1
+    detected: list[str] = []
+    for step in result["transcript"]:
+        call, res = step["call"], step["result"]
+        if call.get("tool") == "read_file" and res.get("ok"):
+            for line in str(res.get("content", "")).splitlines():
+                if "BUG:" in line:
+                    detected.append(f"BUG DETECTED in {call.get('path')}: {line.strip()}")
+    if detected and not args.quiet:
+        print(f"\nBUGS DETECTED: {len(detected)}")
+        for line in detected:
+            print(line)
     for i, step in enumerate(result["transcript"], 1):
         call, res = step["call"], step["result"]
         status = res.get("ok", "?")
